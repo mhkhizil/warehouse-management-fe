@@ -31,7 +31,7 @@ export class UserManagementService implements IUserService {
       return await this.userRepository.getCurrentUser();
     } catch (error) {
       console.error("Error getting current user:", error);
-      throw new Error("Failed to get current user");
+      throw new Error("Failed to get current user", { cause: error });
     }
   }
 
@@ -47,7 +47,7 @@ export class UserManagementService implements IUserService {
       return await this.userRepository.findById(id);
     } catch (error) {
       console.error("Error getting user by ID:", error);
-      throw new Error("Failed to get user");
+      throw new Error("Failed to get user", { cause: error });
     }
   }
 
@@ -73,7 +73,7 @@ export class UserManagementService implements IUserService {
       return await this.userRepository.createUser(userData);
     } catch (error) {
       console.error("Error creating user:", error);
-      throw new Error("Failed to create user");
+      throw new Error("Failed to create user", { cause: error });
     }
   }
 
@@ -96,7 +96,7 @@ export class UserManagementService implements IUserService {
       );
     } catch (error) {
       console.error("Error getting user list:", error);
-      throw new Error("Failed to get user list");
+      throw new Error("Failed to get user list", { cause: error });
     }
   }
 
@@ -122,7 +122,7 @@ export class UserManagementService implements IUserService {
       return await this.userRepository.updateUser(id, userData);
     } catch (error) {
       console.error("Error updating user:", error);
-      throw new Error("Failed to update user");
+      throw new Error("Failed to update user", { cause: error });
     }
   }
 
@@ -156,7 +156,7 @@ export class UserManagementService implements IUserService {
       return await this.userRepository.updateProfile(userData);
     } catch (error) {
       console.error("Error updating profile:", error);
-      throw new Error("Failed to update profile");
+      throw new Error("Failed to update profile", { cause: error });
     }
   }
 
@@ -189,7 +189,7 @@ export class UserManagementService implements IUserService {
       return await this.userRepository.uploadProfileImage(profileImage);
     } catch (error) {
       console.error("Error uploading profile image:", error);
-      throw new Error("Failed to upload profile image");
+      throw new Error("Failed to upload profile image", { cause: error });
     }
   }
 
@@ -205,7 +205,7 @@ export class UserManagementService implements IUserService {
       await this.userRepository.deleteUser(id);
     } catch (error) {
       console.error("Error deleting user:", error);
-      throw new Error("Failed to delete user");
+      throw new Error("Failed to delete user", { cause: error });
     }
   }
 

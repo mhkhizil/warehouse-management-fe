@@ -26,8 +26,10 @@ export const registerSchema = z
       .max(15, { message: "Phone number must be less than 15 digits" })
       .regex(/^\+?\d+$/, { message: "Please enter a valid phone number" }),
     role: z.enum(["ADMIN", "STAFF"], {
-      required_error: "Please select a role",
-      invalid_type_error: "Role must be either ADMIN or STAFF",
+      error: (issue) =>
+        issue.input === undefined
+          ? "Please select a role"
+          : "Role must be either ADMIN or STAFF",
     }),
     password: z.string().min(PASSWORD_MIN_LENGTH, {
       message: `Password must be at least ${PASSWORD_MIN_LENGTH} characters long`,

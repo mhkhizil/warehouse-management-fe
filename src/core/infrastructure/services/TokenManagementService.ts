@@ -12,7 +12,7 @@ import {
  */
 export class TokenManagementService {
   private static instance: TokenManagementService;
-  private expirationCheckInterval: NodeJS.Timeout | null = null;
+  private expirationCheckInterval: ReturnType<typeof setTimeout> | null = null;
   private warningCallbacks: Array<(timeLeft: number) => void> = [];
   private expirationCallbacks: Array<() => void> = [];
 

@@ -254,7 +254,7 @@ export default function Inventory() {
                       </TableCell>
                       <TableCell>
                         <Badge
-                          variant={getStatusVariant(product.status) as any}
+                          variant={getStatusVariant(product.status)}
                           className="capitalize"
                         >
                           {product.status}

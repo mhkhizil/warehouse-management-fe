@@ -1,3 +1,4 @@
+import axios from "axios";
 import { User } from "../../domain/entities/User";
 import { HttpClient } from "../api/HttpClient";
 import { API_ENDPOINTS, API_CONFIG } from "../api/constants";
@@ -84,16 +85,20 @@ export class ApiAuthRepository {
       }
 
       throw new Error("Login failed");
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error during login:", error);
 
+      const apiMessage = axios.isAxiosError<{ message?: string }>(error)
+        ? error.response?.data?.message
+        : undefined;
+
       // Try to extract error message from response
-      if (error.response?.data?.message) {
-        throw new Error(error.response.data.message);
-      } else if (error.message) {
-        throw new Error(error.message);
+      if (apiMessage) {
+        throw new Error(apiMessage, { cause: error });
+      } else if (error instanceof Error && error.message) {
+        throw new Error(error.message, { cause: error });
       } else {
-        throw new Error("Invalid credentials");
+        throw new Error("Invalid credentials", { cause: error });
       }
     }
   }
@@ -126,7 +131,7 @@ export class ApiAuthRepository {
       throw new Error("Registration failed");
     } catch (error) {
       console.error("Error during registration:", error);
-      throw new Error("Registration failed");
+      throw new Error("Registration failed", { cause: error });
     }
   }
 

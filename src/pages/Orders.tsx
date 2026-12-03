@@ -260,7 +260,7 @@ export default function Orders() {
                         </TableCell>
                         <TableCell>
                           <Badge
-                            variant={getStatusVariant(order.status) as any}
+                            variant={getStatusVariant(order.status)}
                             className="capitalize"
                           >
                             {order.status}

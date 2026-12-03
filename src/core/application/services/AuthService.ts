@@ -32,7 +32,7 @@ export class AuthService implements IAuthService {
       return result.user;
     } catch (error) {
       console.error("Login failed:", error);
-      throw new Error("Invalid email or password");
+      throw new Error("Invalid email or password", { cause: error });
     }
   }
 
@@ -79,7 +79,9 @@ export class AuthService implements IAuthService {
       return await this.authRepository.register(userData);
     } catch (error) {
       console.error("Registration failed:", error);
-      throw new Error("Registration failed. Please try again.");
+      throw new Error("Registration failed. Please try again.", {
+        cause: error,
+      });
     }
   }
 

@@ -200,7 +200,7 @@ export class ApiSupplierDebtRepository implements ISupplierDebtRepository {
     const res = (response as AnyRecord).data || response;
 
     // Handle different response formats
-    let items: AnyRecord[] = [];
+    let items: AnyRecord[];
     if (Array.isArray(res?.data)) {
       items = res.data;
     } else if (Array.isArray(res)) {

@@ -1,6 +1,11 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* Tailwind v4: reuse the existing JS config (theme tokens, content, radius) */
+@config "../tailwind.config.js";
+
+/* Class-based dark mode (Tailwind v4 replacement for `darkMode: "class"`) */
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {

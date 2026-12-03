@@ -18,7 +18,12 @@ export default tseslint.config(
       'react-refresh': reactRefresh,
     },
     rules: {
-      ...reactHooks.configs.recommended.rules,
+      // eslint-plugin-react-hooks v7 ships the React Compiler rule set in
+      // `configs.recommended` (immutability, purity, set-state-in-effect, ...).
+      // Adopting those requires refactors, so only the classic hooks rules are
+      // enabled here. Drop this block and spread the preset to opt in later.
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'warn',
       'react-refresh/only-export-components': [
         'warn',
         { allowConstantExport: true },

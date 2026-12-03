@@ -4,7 +4,6 @@ export default {
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
   ],
-  darkMode: 'class', // changed from 'media' to 'class' for manual dark mode toggle
   theme: {
     extend: {
       colors: {
@@ -73,5 +72,4 @@ export default {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
 }

@@ -94,7 +94,7 @@ export const DebtAlertNotification: React.FC<DebtAlertNotificationProps> = ({
   useEffect(() => {
     if (!autoDismiss) return;
 
-    const timeouts: NodeJS.Timeout[] = [];
+    const timeouts: ReturnType<typeof setTimeout>[] = [];
 
     visibleAlerts.forEach((alert) => {
       const timeout = setTimeout(() => {

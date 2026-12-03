@@ -112,7 +112,7 @@ export function DashboardContent() {
   useEffect(() => {
     const updateGreeting = () => {
       const hour = new Date().getHours();
-      let newGreeting = "";
+      let newGreeting: string;
 
       if (hour >= 5 && hour < 12) {
         newGreeting = "Good morning";

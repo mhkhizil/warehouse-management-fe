@@ -217,7 +217,7 @@ export class ApiCustomerDebtRepository implements ICustomerDebtRepository {
     const res = (response as AnyRecord).data || response;
 
     // Handle different response formats
-    let items: AnyRecord[] = [];
+    let items: AnyRecord[];
     if (res?.data?.debts && Array.isArray(res.data.debts)) {
       items = res.data.debts;
     } else if (Array.isArray(res?.data)) {
