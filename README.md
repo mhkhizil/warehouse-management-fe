@@ -55,6 +55,78 @@ npm run dev
 npm run build
 ```
 
+## Running with Docker
+
+The app ships with a multi-stage `Dockerfile` (`deps` → `dev` / `build` → `production`
+served by nginx) plus two Compose files.
+
+> **Important:** Vite inlines every `VITE_*` variable into the bundle at **build time**.
+> Changing `VITE_API_URL`, `VITE_PUSHER_KEY`, etc. requires rebuilding the image
+> (`docker compose up -d --build`). They are passed as Docker build args read from `.env`.
+
+### Prerequisites
+
+- Docker Engine 24+ with the Compose plugin (BuildKit enabled, used for npm caching)
+
+### Production image
+
+```bash
+# 1. Provide the build-time configuration (never baked in from a file in the repo)
+cp .env.example .env
+# ...edit .env: VITE_API_URL, VITE_PUSHER_KEY, VITE_PUSHER_CLUSTER, FRONTEND_PORT
+
+# 2. Build and start
+docker compose up -d --build
+
+# 3. Open the app
+#    http://localhost:8080   (override with FRONTEND_PORT)
+```
+
+| Command | Purpose |
+| --- | --- |
+| `npm run docker:up` | Build the production image and start it detached |
+| `npm run docker:down` | Stop and remove the container/network |
+| `npm run docker:dev` | Start the hot-reloading dev container on :5173 |
+| `docker compose logs -f frontend` | Follow nginx access/error logs |
+| `docker compose ps` | Check container + health status (`/healthz`) |
+
+Equivalent plain-Docker usage:
+
+```bash
+docker build -t wms-frontend:latest \
+  --build-arg VITE_API_URL=https://api.example.com/v1 \
+  --build-arg VITE_PUSHER_KEY=your-key \
+  --build-arg VITE_PUSHER_CLUSTER=us2 .
+docker run --rm -p 8080:80 wms-frontend:latest
+```
+
+### Development image (hot reload)
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+# -> http://localhost:5173
+```
+
+The source tree is bind-mounted into the container, `node_modules` is kept in a
+container-side volume, and `CHOKIDAR_USEPOLLING` is enabled so HMR works reliably
+on Windows/macOS bind mounts.
+
+### Image details
+
+- **Build stage:** `node:24-alpine`, `npm ci` from `package-lock.json`, then `npm run build`
+  (`tsc -b && vite build` — fails the build on any type error).
+- **Runtime stage:** `nginx:alpine`, static files only, no Node runtime in the final image.
+- **Routing:** `docker/nginx/default.conf` implements the SPA fallback
+  (`try_files $uri $uri/ /index.html`) required by `createBrowserRouter`, so deep links
+  such as `/customers/42` survive a hard refresh.
+- **Caching:** hashed files under `/assets/` are cached for 1 year (immutable), other
+  images/fonts for 7 days, `index.html` is sent with `Cache-Control: no-cache`.
+- **Hardening:** gzip for text assets, `server_tokens off`, `X-Content-Type-Options`,
+  `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy` headers, plus a
+  `/healthz` endpoint wired to the Compose healthcheck.
+- **Secrets:** `.dockerignore` excludes `.env`/`.env.*`, so credentials only enter the
+  image through explicit build args.
+
 ## Project Structure
 
 ```

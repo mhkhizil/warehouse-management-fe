@@ -1,0 +1,44 @@
+# Production image: static bundle served by nginx.
+#
+#   docker compose up -d --build          # http://localhost:8080
+#
+# Values are read from the local `.env` file (Compose loads it automatically).
+# Because Vite inlines VITE_* variables at build time, changing them requires a
+# rebuild: `docker compose up -d --build`.
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:3000}
+        VITE_PUSHER_KEY: ${VITE_PUSHER_KEY:-}
+        VITE_PUSHER_CLUSTER: ${VITE_PUSHER_CLUSTER:-us2}
+    image: wms-frontend:latest
+    container_name: wms-frontend
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - wms
+
+networks:
+  # Named network so the NestJS backend (`warehouse-management`) can be attached
+  # to the same bridge, e.g. `networks: [wms-network]` in its own compose file.
+  wms:
+    name: wms-network
+    driver: bridge

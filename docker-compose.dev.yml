@@ -1,0 +1,30 @@
+# Development override: Vite dev server with hot module reloading.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+#   -> http://localhost:5173
+#
+# The source tree is bind-mounted into the container and the image's
+# node_modules are kept in an anonymous volume so host binaries never clash.
+services:
+  frontend:
+    build:
+      target: dev
+      # Dev server reads VITE_* straight from the mounted .env file at runtime.
+      args: {}
+    image: wms-frontend:dev
+    container_name: wms-frontend-dev
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "5173"]
+    ports:
+      - "${FRONTEND_DEV_PORT:-5173}:5173"
+    environment:
+      # Reliable file watching on Windows/macOS bind mounts
+      CHOKIDAR_USEPOLLING: "true"
+    volumes:
+      - .:/app
+      - /app/node_modules
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:5173/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

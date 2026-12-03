@@ -1,0 +1,38 @@
+# Keep the Docker build context small and free of local state / secrets.
+# Anything listed here is NOT available to the Dockerfile.
+
+# Dependencies and build output (reinstalled / rebuilt inside the image)
+node_modules
+dist
+dist-ssr
+.vite
+
+# Version control
+.git
+.gitignore
+
+# Docker files themselves
+Dockerfile
+Dockerfile.*
+docker-compose*.yml
+.dockerignore
+
+# Local environment files -- VITE_* values are injected as build args instead,
+# so real credentials never get baked into a layer from a stray file.
+.env
+.env.*
+!.env.example
+
+# Editor / OS noise
+.vscode
+.idea
+.DS_Store
+*.swp
+Thumbs.db
+
+# Logs, caches, coverage and docs
+logs
+*.log
+npm-debug.log*
+coverage
+*.md
