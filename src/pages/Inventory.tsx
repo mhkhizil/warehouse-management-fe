@@ -1,300 +1,707 @@
-import { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Plus, Package, AlertTriangle, PackageX } from "lucide-react";
+import { useItemManagement } from "@/core/presentation/hooks/useItemManagement";
+import { Item, ItemStockStatus } from "../core/domain/entities/Item";
+import { CreateItemDTO, UpdateItemDTO } from "../core/application/dtos/ItemDTO";
+import { useDateFormatter, useNumberFormatter } from "@/lib/i18n/formatters";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import CarPartsLoader from "@/components/reassembledComps/car-parts-loader";
 import {
-  Plus,
-  Search,
-  Filter,
-  Edit,
-  Trash2,
-  MoreHorizontal,
-} from "lucide-react";
-import { motion } from "framer-motion";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
+  DataTable,
+  ConfirmModal,
+  Header,
+  HeaderButton,
+  StatsCard,
+  StatsGrid,
+  SearchSorts,
+  useFilterIndicators,
+} from "@/components/reassembledComps";
+import { getItemColumns, getItemActions, ItemModal } from "@/components/items";
+import type { ItemFormValues } from "@/components/items";
+import { useToast } from "@/hooks/use-toast";
+import { useItemExport } from "@/hooks/useExport";
+import { useItemDataLoader } from "@/hooks/useDataLoader";
 
-// Product type
-interface Product {
-  id: string;
-  name: string;
-  sku: string;
-  category: string;
-  quantity: number;
-  status: "In Stock" | "Low Stock" | "Out of Stock";
-  lastUpdated: string;
-}
-
-// Sample data - would come from API in a real application
-const sampleProducts: Product[] = [
-  {
-    id: "1",
-    name: "Brake Pads",
-    sku: "BP-2023-001",
-    category: "Braking",
-    quantity: 142,
-    status: "In Stock",
-    lastUpdated: "2023-10-15",
-  },
-  {
-    id: "2",
-    name: "Oil Filter",
-    sku: "OF-2023-002",
-    category: "Engine",
-    quantity: 78,
-    status: "In Stock",
-    lastUpdated: "2023-10-14",
-  },
-  {
-    id: "3",
-    name: "Windshield Wiper",
-    sku: "WW-2023-003",
-    category: "Exterior",
-    quantity: 25,
-    status: "Low Stock",
-    lastUpdated: "2023-10-13",
-  },
-  {
-    id: "4",
-    name: "Headlight Assembly",
-    sku: "HA-2023-004",
-    category: "Lighting",
-    quantity: 12,
-    status: "Low Stock",
-    lastUpdated: "2023-10-12",
-  },
-  {
-    id: "5",
-    name: "Spark Plugs Set",
-    sku: "SP-2023-005",
-    category: "Engine",
-    quantity: 0,
-    status: "Out of Stock",
-    lastUpdated: "2023-10-10",
-  },
-  {
-    id: "6",
-    name: "Air Filter",
-    sku: "AF-2023-006",
-    category: "Engine",
-    quantity: 65,
-    status: "In Stock",
-    lastUpdated: "2023-10-09",
-  },
-  {
-    id: "7",
-    name: "Transmission Fluid",
-    sku: "TF-2023-007",
-    category: "Fluids",
-    quantity: 42,
-    status: "In Stock",
-    lastUpdated: "2023-10-08",
-  },
-];
-
-// Get status badge variant
-function getStatusVariant(status: string) {
-  switch (status) {
-    case "In Stock":
-      return "success";
-    case "Low Stock":
-      return "warning";
-    case "Out of Stock":
-      return "destructive";
-    default:
-      return "secondary";
-  }
-}
+type ItemSortBy = "name" | "price" | "stockQuantity" | "updatedAt";
 
 export default function Inventory() {
-  const [products, setProducts] = useState<Product[]>(sampleProducts);
-  const [searchQuery, setSearchQuery] = useState("");
+  const { t } = useTranslation();
+  const { toast } = useToast();
+  const { formatDate } = useDateFormatter();
+  const { formatCurrency } = useNumberFormatter();
 
-  // Filter products based on search
-  const filteredProducts = products.filter(
-    (product) =>
-      product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      product.sku.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      product.category.toLowerCase().includes(searchQuery.toLowerCase())
+  const {
+    items,
+    allItems,
+    totalItems,
+    selectedItem,
+    components,
+    availability,
+    units,
+    isLoading,
+    error,
+    loadItems,
+    loadAllItems,
+    loadItemById,
+    createItem,
+    updateItem,
+    deleteItem,
+    loadComponents,
+    addComponent,
+    removeComponent,
+    loadAvailability,
+    loadUnits,
+    registerUnits,
+    installUnit,
+    detachUnit,
+    scrapUnit,
+    searchItems,
+    searchItemsByBrand,
+    filterBySellable,
+    clearError,
+    clearSelectedItem,
+  } = useItemManagement();
+
+  const [searchTerm, setSearchTerm] = useState("");
+  const [searchType, setSearchType] = useState<"name" | "brand" | "type">(
+    "name"
+  );
+  const [sellableFilter, setSellableFilter] = useState<
+    "ALL" | "SELLABLE" | "NOT_SELLABLE"
+  >("ALL");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  // Empty = keep the backend order (createdAt desc); sorting is client-side per page
+  const [sortBy, setSortBy] = useState<ItemSortBy | "">("");
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [modalVariant, setModalVariant] = useState<"create" | "edit">("create");
+  const [editingItem, setEditingItem] = useState<Item | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState<number | null>(
+    null
+  );
+  const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+
+  const filterIndicators = useFilterIndicators();
+  const { handleExport, isExportDisabled } = useItemExport(items);
+
+  const { loadData } = useItemDataLoader({
+    searchByName: searchItems,
+    searchByBrand: searchItemsByBrand,
+    searchByType: (term, take, skip) =>
+      loadItems({ type: term, take, skip }),
+    filterBySellable: (value, take, skip) =>
+      filterBySellable(value === "SELLABLE", take, skip),
+    loadAll: loadItems,
+  });
+
+  const loadItemsData = async () => {
+    await loadData(searchTerm, searchType, sellableFilter, currentPage, pageSize);
+  };
+
+  // Load the first page + the catalogue used by the parent/component selects
+  useEffect(() => {
+    loadItemsData();
+    loadAllItems();
+    // `pageSize` is a dependency so the list refetches when rows-per-page changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentPage, pageSize, sellableFilter, searchTerm, searchType]);
+
+  /**
+   * `GET /items` has no sort parameters: the backend returns `createdAt desc` and the
+   * page sorts the current page locally only after the user picks a column.
+   */
+  const sortedItems = useMemo(() => {
+    if (!sortBy) return items;
+
+    const direction = sortOrder === "asc" ? 1 : -1;
+    return [...items].sort((a, b) => {
+      switch (sortBy) {
+        case "price":
+          return (a.price - b.price) * direction;
+        case "stockQuantity":
+          return (a.stockQuantity - b.stockQuantity) * direction;
+        case "updatedAt":
+          return (
+            (new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime()) *
+            direction
+          );
+        default:
+          return a.name.localeCompare(b.name) * direction;
+      }
+    });
+  }, [items, sortBy, sortOrder]);
+
+  const getStockStatusVariant = (
+    status: ItemStockStatus
+  ): "success" | "warning" | "destructive" | "secondary" => {
+    switch (status) {
+      case "IN_STOCK":
+        return "success";
+      case "LOW_STOCK":
+        return "warning";
+      case "OUT_OF_STOCK":
+        return "destructive";
+      default:
+        return "secondary";
+    }
+  };
+
+  const getStockStatusLabel = (status: ItemStockStatus) => {
+    switch (status) {
+      case "IN_STOCK":
+        return t("items.inStock");
+      case "LOW_STOCK":
+        return t("items.lowStock");
+      case "OUT_OF_STOCK":
+        return t("items.outOfStock");
+      default:
+        return t("items.untracked");
+    }
+  };
+
+  const handleSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCurrentPage(1);
+    await loadItemsData();
+  };
+
+  const handleClearSearch = () => {
+    setSearchTerm("");
+    setCurrentPage(1);
+    filterIndicators.clearFilter("search");
+  };
+
+  const handleSellableFilter = (value: "ALL" | "SELLABLE" | "NOT_SELLABLE") => {
+    setSellableFilter(value);
+    setCurrentPage(1);
+
+    if (value !== "ALL") {
+      const label =
+        value === "SELLABLE" ? t("items.sellable") : t("items.notSellable");
+      filterIndicators.addFilter("sellable", t("items.sellable"), label, () =>
+        handleSellableFilter("ALL")
+      );
+    } else {
+      filterIndicators.clearFilter("sellable");
+    }
+  };
+
+  const handleSort = (field: string) => {
+    const validFields: ItemSortBy[] = [
+      "name",
+      "price",
+      "stockQuantity",
+      "updatedAt",
+    ];
+    const validField = validFields.find((candidate) => candidate === field);
+    if (!validField) return;
+
+    if (sortBy === validField) {
+      setSortOrder(sortOrder === "asc" ? "desc" : "asc");
+    } else {
+      setSortBy(validField);
+      setSortOrder("asc");
+    }
+
+    filterIndicators.addFilter(
+      "sort",
+      t("common.sort"),
+      `${validField} (${sortOrder})`,
+      () => {
+        setSortBy("name");
+        setSortOrder("asc");
+        filterIndicators.clearFilter("sort");
+      }
+    );
+
+    setCurrentPage(1);
+  };
+
+  const handleClearAllFilters = () => {
+    setSearchTerm("");
+    setSellableFilter("ALL");
+    setSortBy("name");
+    setSortOrder("asc");
+    setCurrentPage(1);
+    filterIndicators.clearAllFilters();
+  };
+
+  const handleAddItem = () => {
+    setEditingItem(null);
+    setModalVariant("create");
+    setIsModalOpen(true);
+  };
+
+  const handleEditItem = (item: Item) => {
+    setEditingItem(item);
+    setModalVariant("edit");
+    setIsModalOpen(true);
+  };
+
+  const handleViewItem = async (item: Item) => {
+    await loadItemById(item.id);
+    await Promise.all([
+      loadComponents(item.id),
+      loadAvailability(item.id),
+      loadUnits(item.id),
+    ]);
+    setIsViewModalOpen(true);
+  };
+
+  const handleSaveItem = async (values: ItemFormValues) => {
+    try {
+      const base = {
+        name: values.name,
+        brand: values.brand || undefined,
+        type: values.type || undefined,
+        price: Number(values.price),
+        isSellable: values.isSellable === "true",
+        remarks: values.remarks || undefined,
+        parentItemId: values.parentItemId
+          ? Number(values.parentItemId)
+          : undefined,
+      };
+
+      if (editingItem) {
+        // Only send fields the backend accepts on PUT /items/:id
+        // (`initialQuantity`/`refillAlert` are create-only stock fields).
+        const payload: UpdateItemDTO = {
+          ...base,
+          stockQuantity:
+            values.stockQuantity !== ""
+              ? Number(values.stockQuantity)
+              : undefined,
+          trackingMode:
+            values.trackingMode !== editingItem.trackingMode
+              ? values.trackingMode
+              : undefined,
+        };
+        await updateItem(editingItem.id, payload);
+        toast({
+          title: t("common.success"),
+          description: t("items.itemUpdated"),
+          variant: "success",
+        });
+      } else {
+        const payload: CreateItemDTO = {
+          ...base,
+          // The API validates initialQuantity with IsPositive() -> omit when empty
+          initialQuantity:
+            values.initialQuantity !== ""
+              ? Number(values.initialQuantity)
+              : undefined,
+          refillAlert: values.refillAlert === "true",
+          trackingMode: values.trackingMode,
+        };
+        await createItem(payload);
+        toast({
+          title: t("common.success"),
+          description: t("items.itemCreated"),
+          variant: "success",
+        });
+      }
+
+      setIsModalOpen(false);
+      setEditingItem(null);
+      await loadItemsData();
+      await loadAllItems();
+    } catch (err) {
+      toast({
+        title: t("common.error"),
+        description:
+          err instanceof Error ? err.message : t("items.failedToSaveItem"),
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleDeleteItem = async (itemId: number) => {
+    try {
+      await deleteItem(itemId);
+      setShowDeleteConfirm(null);
+      toast({
+        title: t("common.success"),
+        description: t("items.itemDeleted"),
+        variant: "success",
+      });
+      await loadItemsData();
+    } catch (err) {
+      toast({
+        title: t("common.error"),
+        description:
+          err instanceof Error ? err.message : t("items.failedToDeleteItem"),
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleAddComponent = async (
+    componentItemId: number,
+    quantity: number
+  ) => {
+    if (!selectedItem) return;
+
+    try {
+      await addComponent(selectedItem.id, { componentItemId, quantity });
+      toast({
+        title: t("common.success"),
+        description: t("items.componentAdded"),
+        variant: "success",
+      });
+    } catch (err) {
+      toast({
+        title: t("common.error"),
+        description:
+          err instanceof Error ? err.message : t("items.failedToAddComponent"),
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleRemoveComponent = async (componentItemId: number) => {
+    if (!selectedItem) return;
+
+    try {
+      await removeComponent(selectedItem.id, componentItemId);
+      toast({
+        title: t("common.success"),
+        description: t("items.componentRemoved"),
+        variant: "success",
+      });
+    } catch (err) {
+      toast({
+        title: t("common.error"),
+        description:
+          err instanceof Error
+            ? err.message
+            : t("items.failedToRemoveComponent"),
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleRegisterUnits = async (serials: string[]) => {
+    if (!selectedItem) return;
+
+    try {
+      const created = await registerUnits(selectedItem.id, serials);
+      toast({
+        title: t("common.success"),
+        description: t("items.unitsRegistered", { count: created.length }),
+        variant: "success",
+      });
+      // Stock quantity is incremented by the API
+      await loadAvailability(selectedItem.id);
+    } catch (err) {
+      toast({
+        title: t("common.error"),
+        description:
+          err instanceof Error ? err.message : t("items.failedToRegisterUnits"),
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleInstallUnit = async (unitId: number, parentUnitId: number) => {
+    try {
+      await installUnit(unitId, parentUnitId);
+      toast({
+        title: t("common.success"),
+        description: t("items.unitInstalled_message"),
+        variant: "success",
+      });
+    } catch (err) {
+      toast({
+        title: t("common.error"),
+        description:
+          err instanceof Error ? err.message : t("items.failedToInstallUnit"),
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleDetachUnit = async (unitId: number) => {
+    try {
+      await detachUnit(unitId);
+      toast({
+        title: t("common.success"),
+        description: t("items.unitDetached"),
+        variant: "success",
+      });
+    } catch (err) {
+      toast({
+        title: t("common.error"),
+        description:
+          err instanceof Error ? err.message : t("items.failedToDetachUnit"),
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleScrapUnit = async (unitId: number, reason?: string) => {
+    try {
+      await scrapUnit(unitId, reason);
+      if (selectedItem) {
+        await loadAvailability(selectedItem.id);
+      }
+      toast({
+        title: t("common.success"),
+        description: t("items.unitScrapped_message"),
+        variant: "success",
+      });
+    } catch (err) {
+      toast({
+        title: t("common.error"),
+        description:
+          err instanceof Error ? err.message : t("items.failedToScrapUnit"),
+        variant: "destructive",
+      });
+    }
+  };
+
+  const totalPages = Math.ceil(totalItems / pageSize);
+  const lowStockCount = items.filter(
+    (item) => item.getStockStatus() === "LOW_STOCK"
+  ).length;
+  const outOfStockCount = items.filter(
+    (item) => item.getStockStatus() === "OUT_OF_STOCK"
+  ).length;
+
+  const parentOptions = useMemo(
+    () => [
+      { value: "", label: t("items.noParent") },
+      ...allItems
+        .filter((candidate) => candidate.id !== editingItem?.id)
+        .map((candidate) => ({
+          value: String(candidate.id),
+          label: candidate.name,
+        })),
+    ],
+    [allItems, editingItem, t]
   );
 
-  // Handle product deletion
-  const handleDelete = (id: string) => {
-    setProducts(products.filter((product) => product.id !== id));
-  };
+  const componentOptions = useMemo(
+    () =>
+      allItems
+        .filter((candidate) => candidate.id !== selectedItem?.id)
+        .map((candidate) => ({
+          value: String(candidate.id),
+          label: candidate.name,
+        })),
+    [allItems, selectedItem]
+  );
+
+  /**
+   * Keep the "search" filter chip in sync with the current search term
+   * (same pattern as the Customers / Suppliers / Users pages).
+   */
+  React.useEffect(() => {
+    if (searchTerm.trim()) {
+      filterIndicators.addFilter("search", searchType, searchTerm, () =>
+        handleClearSearch()
+      );
+    } else {
+      filterIndicators.clearFilter("search");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchTerm, searchType]);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h1 className="text-3xl font-bold tracking-tight">Inventory</h1>
-        <Button className="sm:w-auto w-full">
+      <Header title={t("items.title")} description={t("items.description")}>
+        <HeaderButton onClick={handleAddItem}>
           <Plus className="mr-2 h-4 w-4" />
-          Add Product
-        </Button>
-      </div>
+          {t("items.addItem")}
+        </HeaderButton>
+      </Header>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Total Products
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{products.length}</div>
-            <p className="text-xs text-muted-foreground">
-              {products.filter((p) => p.status === "In Stock").length} in stock
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Low Stock</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {products.filter((p) => p.status === "Low Stock").length}
+      {error && (
+        <Card className="border-destructive/50 bg-destructive/10">
+          <CardContent className="p-4">
+            <div className="flex justify-between items-center">
+              <p className="text-destructive">{error}</p>
+              <button
+                type="button"
+                onClick={clearError}
+                className="text-destructive px-2"
+                aria-label={t("common.close")}
+              >
+                ×
+              </button>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Items that need to be restocked
-            </p>
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Out of Stock</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {products.filter((p) => p.status === "Out of Stock").length}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Items currently unavailable
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+      )}
+
+      <StatsGrid>
+        <StatsCard
+          title={t("items.totalItems")}
+          value={totalItems.toString()}
+          icon={Package}
+          color="text-primary"
+          bgColor="bg-primary/10"
+        />
+        <StatsCard
+          title={t("items.lowStock")}
+          value={lowStockCount.toString()}
+          icon={AlertTriangle}
+          color="text-amber-500"
+          bgColor="bg-amber-500/10"
+        />
+        <StatsCard
+          title={t("items.outOfStock")}
+          value={outOfStockCount.toString()}
+          icon={PackageX}
+          color="text-destructive"
+          bgColor="bg-destructive/10"
+        />
+      </StatsGrid>
+
+      <p className="-mt-2 text-xs text-muted-foreground">
+        {t("items.onThisPage")}
+      </p>
 
       <Card>
-        <CardContent className="p-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
-            <div className="relative w-full sm:w-80">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                type="search"
-                placeholder="Search products..."
-                className="w-full pl-8"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                trim={false}
-              />
-            </div>
-            <Button variant="outline" size="sm" className="h-9">
-              <Filter className="mr-2 h-4 w-4" />
-              Filter
-            </Button>
-          </div>
+        <CardHeader>
+          <SearchSorts
+            searchValue={searchTerm}
+            onSearchChange={setSearchTerm}
+            onSearch={handleSearch}
+            searchType={searchType}
+            searchTypeOptions={[
+              { value: "name", label: t("items.itemName") },
+              { value: "brand", label: t("items.brand") },
+              { value: "type", label: t("items.type") },
+            ]}
+            onSearchTypeChange={(value) =>
+              setSearchType(value as "name" | "brand" | "type")
+            }
+            showSearchType={true}
+            sortBy={sortBy}
+            sortOrder={sortOrder}
+            onSortByChange={(value) => setSortBy(value as ItemSortBy | "")}
+            onSortOrderChange={setSortOrder}
+            sortOptions={[
+              { value: "name", label: t("items.itemName") },
+              { value: "price", label: t("items.price") },
+              { value: "stockQuantity", label: t("items.stockQuantity") },
+              { value: "updatedAt", label: t("common.updatedAt") },
+            ]}
+            filterValue={sellableFilter}
+            filterOptions={[
+              { value: "ALL", label: t("common.all") },
+              { value: "SELLABLE", label: t("items.sellable") },
+              { value: "NOT_SELLABLE", label: t("items.notSellable") },
+            ]}
+            onFilterChange={(value) =>
+              handleSellableFilter(
+                value as "ALL" | "SELLABLE" | "NOT_SELLABLE"
+              )
+            }
+            onRefresh={loadItemsData}
+            onExport={handleExport}
+            isLoading={isLoading}
+            showRefresh={true}
+            showExport={true}
+            exportDisabled={isExportDisabled}
+            filterIndicators={filterIndicators.getFilters()}
+            onClearAllFilters={handleClearAllFilters}
+          />
+        </CardHeader>
 
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Product</TableHead>
-                  <TableHead>SKU</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead className="text-right">Quantity</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Last Updated</TableHead>
-                  <TableHead className="w-[60px]"></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredProducts.length === 0 ? (
-                  <TableRow>
-                    <TableCell
-                      colSpan={7}
-                      className="h-32 text-center text-muted-foreground"
-                    >
-                      No products found
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredProducts.map((product) => (
-                    <motion.tr
-                      key={product.id}
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      className={cn(
-                        "border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted group"
-                      )}
-                    >
-                      <TableCell className="font-medium">
-                        {product.name}
-                      </TableCell>
-                      <TableCell className="font-mono text-sm">
-                        {product.sku}
-                      </TableCell>
-                      <TableCell>{product.category}</TableCell>
-                      <TableCell className="text-right">
-                        {product.quantity}
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={getStatusVariant(product.status)}
-                          className="capitalize"
-                        >
-                          {product.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>{product.lastUpdated}</TableCell>
-                      <TableCell>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              className="h-8 w-8 p-0 opacity-70 group-hover:opacity-100"
-                            >
-                              <MoreHorizontal className="h-4 w-4" />
-                              <span className="sr-only">Open menu</span>
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem className="cursor-pointer">
-                              <Edit className="mr-2 h-4 w-4" />
-                              Edit
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              className="cursor-pointer text-destructive focus:text-destructive"
-                              onClick={() => handleDelete(product.id)}
-                            >
-                              <Trash2 className="mr-2 h-4 w-4" />
-                              Delete
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    </motion.tr>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
+        <CardContent>
+          {isLoading && items.length === 0 ? (
+            <div className="flex items-center justify-center h-64">
+              <CarPartsLoader size="md" text={t("items.loadingItems")} />
+            </div>
+          ) : (
+            <DataTable
+              data={sortedItems}
+              columns={getItemColumns({
+                getStockStatusVariant,
+                getStockStatusLabel,
+                formatCurrency,
+                formatDate,
+                t,
+              })}
+              actions={getItemActions({
+                onViewItem: handleViewItem,
+                onEditItem: handleEditItem,
+                onDeleteItem: (itemId) => setShowDeleteConfirm(itemId),
+                t,
+              })}
+              isLoading={isLoading}
+              loadingText={t("items.loadingItems")}
+              emptyText={t("items.noItemsFound")}
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={totalItems}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setCurrentPage(1);
+              }}
+              sortBy={sortBy}
+              sortOrder={sortOrder}
+              onSort={handleSort}
+            />
+          )}
         </CardContent>
       </Card>
+
+      {/* Create / edit item */}
+      <ItemModal
+        item={editingItem}
+        isOpen={isModalOpen}
+        onClose={() => {
+          setIsModalOpen(false);
+          setEditingItem(null);
+        }}
+        onSave={handleSaveItem}
+        isLoading={isLoading}
+        variant={modalVariant}
+        parentOptions={parentOptions}
+      />
+
+      {/* Item details + bill of materials + serialized units */}
+      <ItemModal
+        item={selectedItem}
+        isOpen={isViewModalOpen}
+        onClose={() => {
+          setIsViewModalOpen(false);
+          clearSelectedItem();
+        }}
+        isLoading={isLoading}
+        variant="view"
+        components={components}
+        availability={availability}
+        componentOptions={componentOptions}
+        onAddComponent={handleAddComponent}
+        onRemoveComponent={handleRemoveComponent}
+        units={units}
+        onRegisterUnits={handleRegisterUnits}
+        onInstallUnit={handleInstallUnit}
+        onDetachUnit={handleDetachUnit}
+        onScrapUnit={handleScrapUnit}
+      />
+
+      {/* Delete confirmation */}
+      <ConfirmModal
+        isOpen={showDeleteConfirm !== null}
+        onClose={() => setShowDeleteConfirm(null)}
+        title={t("items.confirmDelete")}
+        message={t("items.confirmDeleteMessage")}
+        confirmText={t("common.delete")}
+        cancelText={t("common.cancel")}
+        variant="destructive"
+        isLoading={isLoading}
+        onConfirm={() =>
+          showDeleteConfirm !== null && handleDeleteItem(showDeleteConfirm)
+        }
+      />
     </div>
   );
 }

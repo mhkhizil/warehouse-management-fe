@@ -44,6 +44,20 @@ interface DataLoaderConfig {
     sortBy?: string,
     sortOrder?: "asc" | "desc"
   ) => Promise<Record<string, unknown>[]>;
+  searchByBrand?: (
+    term: string,
+    pageSize: number,
+    skip: number,
+    sortBy?: string,
+    sortOrder?: "asc" | "desc"
+  ) => Promise<Record<string, unknown>[]>;
+  searchByType?: (
+    term: string,
+    pageSize: number,
+    skip: number,
+    sortBy?: string,
+    sortOrder?: "asc" | "desc"
+  ) => Promise<Record<string, unknown>[]>;
 
   // Filter methods
   filterByRole?: (
@@ -55,6 +69,13 @@ interface DataLoaderConfig {
   ) => Promise<Record<string, unknown>[]>;
   filterByDebt?: (
     debtType: string,
+    pageSize: number,
+    skip: number,
+    sortBy?: string,
+    sortOrder?: "asc" | "desc"
+  ) => Promise<Record<string, unknown>[]>;
+  filterBySellable?: (
+    value: string,
     pageSize: number,
     skip: number,
     sortBy?: string,
@@ -159,6 +180,28 @@ export function useDataLoader(config: DataLoaderConfig): UseDataLoaderReturn {
               );
             }
             break;
+          case "brand":
+            if (config.searchByBrand) {
+              await config.searchByBrand(
+                searchTerm,
+                pageSize,
+                skip,
+                sortBy,
+                sortOrder
+              );
+            }
+            break;
+          case "type":
+            if (config.searchByType) {
+              await config.searchByType(
+                searchTerm,
+                pageSize,
+                skip,
+                sortBy,
+                sortOrder
+              );
+            }
+            break;
           case "transactionId":
             if (config.searchByTransactionId) {
               await config.searchByTransactionId(
@@ -191,6 +234,14 @@ export function useDataLoader(config: DataLoaderConfig): UseDataLoaderReturn {
           await config.filterByRole(filter, pageSize, skip, sortBy, sortOrder);
         } else if (config.filterByDebt) {
           await config.filterByDebt(filter, pageSize, skip, sortBy, sortOrder);
+        } else if (config.filterBySellable) {
+          await config.filterBySellable(
+            filter,
+            pageSize,
+            skip,
+            sortBy,
+            sortOrder
+          );
         }
         return;
       }
@@ -925,3 +976,62 @@ export function useCustomerDebtDataLoader(
     },
   });
 }
+
+/**
+ * Data loader for the Items (Inventory) page.
+ * `GET /items` supports `name`, `brand`, `type` and `isSellable` filters — no sort
+ * params, so ordering is applied client-side by the page.
+ */
+export function useItemDataLoader(config: {
+  searchByName: (
+    term: string,
+    pageSize?: number,
+    skip?: number
+  ) => Promise<void>;
+  searchByBrand: (
+    term: string,
+    pageSize?: number,
+    skip?: number
+  ) => Promise<void>;
+  searchByType?: (
+    term: string,
+    pageSize?: number,
+    skip?: number
+  ) => Promise<void>;
+  filterBySellable: (
+    value: string,
+    pageSize?: number,
+    skip?: number
+  ) => Promise<void>;
+  loadAll: (params: { take: number; skip: number }) => Promise<void>;
+}) {
+  return useDataLoader({
+    searchByName: async (term: string, pageSize: number, skip: number) => {
+      await config.searchByName(term, pageSize, skip);
+      return [];
+    },
+    searchByBrand: async (term: string, pageSize: number, skip: number) => {
+      await config.searchByBrand(term, pageSize, skip);
+      return [];
+    },
+    searchByType: config.searchByType
+      ? async (term: string, pageSize: number, skip: number) => {
+          await config.searchByType?.(term, pageSize, skip);
+          return [];
+        }
+      : undefined,
+    filterBySellable: async (
+      value: string,
+      pageSize: number,
+      skip: number
+    ) => {
+      await config.filterBySellable(value, pageSize, skip);
+      return [];
+    },
+    loadAll: async (params: { take: number; skip: number }) => {
+      await config.loadAll({ take: params.take, skip: params.skip });
+      return [];
+    },
+  });
+}
+

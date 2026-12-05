@@ -1,6 +1,8 @@
 import { ReactNode } from "react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { BrandLogo } from "@/components/brand/brand-logo";
+import { branding } from "@/config/branding";
 
 interface AuthLayoutProps {
   children: ReactNode;
@@ -27,11 +29,7 @@ export function AuthLayout({ children, className }: AuthLayoutProps) {
               transition={{ delay: 0.1, duration: 0.4 }}
               className="flex items-center justify-center"
             >
-              <img
-                src="/pnglogo-1.png"
-                alt="NZ Auto Logo"
-                className="h-24 w-auto"
-              />
+              <BrandLogo size="xl" />
             </motion.div>
             <motion.h1
               initial={{ opacity: 0 }}
@@ -39,7 +37,7 @@ export function AuthLayout({ children, className }: AuthLayoutProps) {
               transition={{ delay: 0.2 }}
               className="text-2xl font-bold tracking-tight"
             >
-              NZ Auto
+              {branding.appName}
             </motion.h1>
             <motion.p
               initial={{ opacity: 0 }}
@@ -47,7 +45,7 @@ export function AuthLayout({ children, className }: AuthLayoutProps) {
               transition={{ delay: 0.3 }}
               className="text-sm text-muted-foreground"
             >
-              Warehouse Management System
+              {branding.tagline}
             </motion.p>
           </div>
 

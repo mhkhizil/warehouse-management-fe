@@ -9,14 +9,35 @@
 
 @layer base {
   :root {
+    /* ======================================================================
+       BRAND PALETTE — the only place to change the app colours.
+       Values are HSL channels ("H S% L%") consumed through tailwind.config.js.
+       Change these 5 hues (plus radius) to re-skin the whole application.
+       ====================================================================== */
+    --brand-primary: 221.2 83.2% 53.3%; /* buttons, links, active nav, focus */
+    --brand-primary-foreground: 210 40% 98%;
+    --brand-ring: 221.2 83.2% 53.3%;
+    --brand-radius: 0.5rem;
+
+    /* Semantic status colours (kept independent of the brand hue) */
+    --brand-success: 142.1 70.6% 40.2%;
+    --brand-success-foreground: 0 0% 100%;
+    --brand-warning: 32.1 90.6% 45.1%;
+    --brand-warning-foreground: 0 0% 100%;
+    --brand-info: 199 89% 48%;
+    --brand-info-foreground: 0 0% 100%;
+
+    /* ======================================================================
+       Derived tokens — do not edit (they follow the brand palette above)
+       ====================================================================== */
     --background: 0 0% 100%;
     --foreground: 222.2 84% 4.9%;
     --card: 0 0% 100%;
     --card-foreground: 222.2 84% 4.9%;
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
-    --primary: 221.2 83.2% 53.3%;
-    --primary-foreground: 210 40% 98%;
+    --primary: var(--brand-primary);
+    --primary-foreground: var(--brand-primary-foreground);
     --secondary: 210 40% 96.1%;
     --secondary-foreground: 222.2 47.4% 11.2%;
     --muted: 210 40% 96.1%;
@@ -25,21 +46,43 @@
     --accent-foreground: 222.2 47.4% 11.2%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
+    --success: var(--brand-success);
+    --success-foreground: var(--brand-success-foreground);
+    --warning: var(--brand-warning);
+    --warning-foreground: var(--brand-warning-foreground);
+    --info: var(--brand-info);
+    --info-foreground: var(--brand-info-foreground);
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
-    --ring: 221.2 83.2% 53.3%;
-    --radius: 0.5rem;
+    --ring: var(--brand-ring);
+    --radius: var(--brand-radius);
   }
 
   .dark {
+    /* ======================================================================
+       BRAND PALETTE (dark mode) — same 5 values, tuned for dark surfaces
+       ====================================================================== */
+    --brand-primary: 217.2 91.2% 59.8%;
+    --brand-primary-foreground: 210 40% 98%;
+    --brand-ring: 224.3 76.3% 48%;
+    --brand-radius: 0.5rem;
+
+    --brand-success: 142.1 70.6% 45.1%;
+    --brand-success-foreground: 0 0% 100%;
+    --brand-warning: 32.1 94.6% 51.6%;
+    --brand-warning-foreground: 26 83.3% 14.1%;
+    --brand-info: 199 89% 55.1%;
+    --brand-info-foreground: 0 0% 100%;
+
+    /* Derived tokens */
     --background: 222.2 84% 4.9%;
     --foreground: 210 40% 98%;
     --card: 222.2 84% 4.9%;
     --card-foreground: 210 40% 98%;
     --popover: 222.2 84% 4.9%;
     --popover-foreground: 210 40% 98%;
-    --primary: 217.2 91.2% 59.8%;
-    --primary-foreground: 210 40% 98%;
+    --primary: var(--brand-primary);
+    --primary-foreground: var(--brand-primary-foreground);
     --secondary: 217.2 32.6% 17.5%;
     --secondary-foreground: 210 40% 98%;
     --muted: 217.2 32.6% 17.5%;
@@ -48,9 +91,16 @@
     --accent-foreground: 210 40% 98%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 210 40% 98%;
+    --success: var(--brand-success);
+    --success-foreground: var(--brand-success-foreground);
+    --warning: var(--brand-warning);
+    --warning-foreground: var(--brand-warning-foreground);
+    --info: var(--brand-info);
+    --info-foreground: var(--brand-info-foreground);
     --border: 217.2 32.6% 17.5%;
     --input: 217.2 32.6% 17.5%;
-    --ring: 224.3 76.3% 48%;
+    --ring: var(--brand-ring);
+    --radius: var(--brand-radius);
   }
 }
 

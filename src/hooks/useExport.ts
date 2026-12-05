@@ -286,3 +286,39 @@ export function useCustomerDebtExport(
     currentUser
   );
 }
+
+export function useItemExport(
+  items: Record<string, unknown>[],
+  currentUser?: { isAdmin?: () => boolean } | null
+) {
+  return useExport(
+    items,
+    {
+      entityName: "Items",
+      fieldMappings: {
+        name: { header: "Name" },
+        brand: { header: "Brand" },
+        type: { header: "Type" },
+        price: { header: "Price" },
+        stockQuantity: { header: "Stock Quantity" },
+        isSellable: {
+          header: "Sellable",
+          formatter: (value: unknown) => (value ? "Yes" : "No"),
+        },
+        remarks: { header: "Remarks" },
+        createdAt: {
+          header: "Created Date",
+          formatter: CSVFormatters.date(),
+        },
+        updatedAt: {
+          header: "Updated Date",
+          formatter: CSVFormatters.date(),
+        },
+      },
+      successMessage: "Item data exported successfully",
+      errorMessage: "Failed to export item data",
+    },
+    currentUser
+  );
+}
+

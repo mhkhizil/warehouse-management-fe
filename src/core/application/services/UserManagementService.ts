@@ -36,6 +36,20 @@ export class UserManagementService implements IUserService {
   }
 
   /**
+   * Re-read the current user from the API.
+   * The user cookie is client-writable, so the role used for UI gating is refreshed
+   * from the server on bootstrap; on failure the caller keeps the cached value.
+   */
+  async refreshCurrentUser(): Promise<User | null> {
+    try {
+      return await this.userRepository.refreshCurrentUser();
+    } catch (error) {
+      console.error("Error refreshing current user:", error);
+      return null;
+    }
+  }
+
+  /**
    * Get user by ID
    */
   async getUserById(id: string): Promise<User | null> {

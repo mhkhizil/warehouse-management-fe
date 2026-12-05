@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
+import { BrandLogo } from "@/components/brand/brand-logo";
+import { branding } from "@/config/branding";
 // import { ThemeToggle } from "@/components/theme/theme-toggle";
 import packageJson from "../../package.json";
 
@@ -85,20 +87,12 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           >
             {isOpen ? (
               <div className="flex items-center">
-                <img
-                  src="/pnglogo-1.png"
-                  alt="NZ Auto Logo"
-                  className="h-16 w-auto mr-2"
-                />
-                <h1 className="text-xl font-bold">NZ Auto</h1>
+                <BrandLogo size="lg" className="mr-2" />
+                <h1 className="text-xl font-bold">{branding.appName}</h1>
               </div>
             ) : (
               <div className="mx-auto">
-                <img
-                  src="/pnglogo-1.png"
-                  alt="NZ Auto Logo"
-                  className="h-8 w-auto"
-                />
+                <BrandLogo size="sm" mark />
               </div>
             )}
           </button>
@@ -164,11 +158,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             {/* Logo for mobile when sidebar is collapsed */}
             {!isOpen && (
               <div className="mr-4 md:hidden">
-                <img
-                  src="/pnglogo-1.png"
-                  alt="NZ Auto Logo"
-                  className="h-16 w-auto"
-                />
+                <BrandLogo size="lg" />
               </div>
             )}
 

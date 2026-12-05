@@ -27,6 +27,9 @@ export interface IUserRepository {
    */
   createUser(userData: CreateUserDTO): Promise<User>;
 
+  /** Fetch the current user from the API (authoritative role) */
+  refreshCurrentUser(): Promise<User | null>;
+
   /**
    * Get list of users with pagination, filtering, and sorting
    */

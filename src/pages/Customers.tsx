@@ -75,7 +75,7 @@ export default function Customers() {
   );
   const [viewMode, setViewMode] = useState<"active" | "deleted">("active");
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(10);
   const [sortBy, setSortBy] = useState<
     "name" | "email" | "phone" | "address" | "createdAt" | "updatedAt"
   >("createdAt");
@@ -117,7 +117,16 @@ export default function Customers() {
   // Load customers on component mount and when filters change
   useEffect(() => {
     loadCustomersData();
-  }, [currentPage, debtFilter, sortBy, sortOrder, searchTerm, viewMode]);
+    // `pageSize` is a dependency so the list refetches when rows-per-page changes.
+  }, [
+    currentPage,
+    pageSize,
+    debtFilter,
+    sortBy,
+    sortOrder,
+    searchTerm,
+    viewMode,
+  ]);
 
   const loadCustomersData = async () => {
     await loadData(
@@ -605,12 +614,15 @@ export default function Customers() {
                   : t("customers.noCustomersFound")
               }
               currentUser={currentUser}
-              bypassAdminChecks={true}
               currentPage={currentPage}
               totalPages={totalPages}
               totalItems={totalCustomers}
               pageSize={pageSize}
               onPageChange={setCurrentPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setCurrentPage(1);
+              }}
               sortBy={sortBy}
               sortOrder={sortOrder}
               onSort={handleSort}

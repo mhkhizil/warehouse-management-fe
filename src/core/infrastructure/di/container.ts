@@ -19,6 +19,10 @@ import { ICustomerDebtRepository } from "../../domain/repositories/ICustomerDebt
 import { ApiCustomerDebtRepository } from "../repositories/ApiCustomerDebtRepository";
 import { ICustomerDebtService } from "../../domain/services/ICustomerDebtService";
 import { CustomerDebtService } from "../../application/services/CustomerDebtService";
+import { IItemRepository } from "../../domain/repositories/IItemRepository";
+import { ApiItemRepository } from "../repositories/ApiItemRepository";
+import { IItemService } from "../../domain/services/IItemService";
+import { ItemService } from "../../application/services/ItemService";
 import { ICustomerService } from "../../domain/services/ICustomerService";
 import { IUserService } from "../../domain/services/IUserService";
 import { ISupplierService } from "../../domain/services/ISupplierService";
@@ -74,6 +78,12 @@ class Container {
       new ApiCustomerDebtRepository(this.resolve("httpClient"))
     );
 
+    // Items repository
+    this.register<IItemRepository>(
+      "itemRepository",
+      new ApiItemRepository(this.resolve("httpClient"))
+    );
+
     // Register services
     this.register<IAuthService>(
       "authService",
@@ -108,6 +118,12 @@ class Container {
     this.register<ICustomerDebtService>(
       "customerDebtService",
       new CustomerDebtService(this.resolve("customerDebtRepository"))
+    );
+
+    // Register item service
+    this.register<IItemService>(
+      "itemService",
+      new ItemService(this.resolve("itemRepository"))
     );
   }
 

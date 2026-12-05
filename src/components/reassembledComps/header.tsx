@@ -106,26 +106,26 @@ export function HeaderNotice({
   const getVariantStyles = () => {
     switch (variant) {
       case "warning":
-        return "border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950";
+        return "border-warning/40 bg-warning/10";
       case "error":
         return "border-destructive/50 bg-destructive/10";
       case "success":
-        return "border-green-200 bg-green-50 dark:border-green-800 dark:bg-green-950";
+        return "border-success/40 bg-success/10";
       default:
-        return "border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950";
+        return "border-info/40 bg-info/10";
     }
   };
 
   const getIconColor = () => {
     switch (variant) {
       case "warning":
-        return "text-amber-600 dark:text-amber-400";
+        return "text-warning";
       case "error":
         return "text-destructive";
       case "success":
-        return "text-green-600 dark:text-green-400";
+        return "text-success";
       default:
-        return "text-blue-600 dark:text-blue-400";
+        return "text-info";
     }
   };
 

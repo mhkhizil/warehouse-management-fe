@@ -76,7 +76,7 @@ export default function Suppliers() {
   );
   const [viewMode, setViewMode] = useState<"active" | "deleted">("active");
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(10);
   const [sortBy, setSortBy] = useState<
     | "name"
     | "email"
@@ -125,7 +125,16 @@ export default function Suppliers() {
   // Load suppliers on component mount and when filters change
   useEffect(() => {
     loadSuppliersData();
-  }, [currentPage, debtFilter, sortBy, sortOrder, searchTerm, viewMode]);
+    // `pageSize` is a dependency so the list refetches when rows-per-page changes.
+  }, [
+    currentPage,
+    pageSize,
+    debtFilter,
+    sortBy,
+    sortOrder,
+    searchTerm,
+    viewMode,
+  ]);
 
   const loadSuppliersData = async () => {
     await loadData(
@@ -633,12 +642,15 @@ export default function Suppliers() {
                   : t("suppliers.noSuppliersFound")
               }
               currentUser={currentUser}
-              bypassAdminChecks={true}
               currentPage={currentPage}
               totalPages={totalPages}
               totalItems={totalSuppliers}
               pageSize={pageSize}
               onPageChange={setCurrentPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setCurrentPage(1);
+              }}
               sortBy={sortBy}
               sortOrder={sortOrder}
               onSort={handleSort}

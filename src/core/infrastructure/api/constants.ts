@@ -32,12 +32,27 @@ export const API_ENDPOINTS = {
   // Items endpoints
   ITEMS: {
     BASE: "/items",
+    CREATE: "/items",
+    GET_LIST: "/items",
     GET_ALL: "/items/all",
     GET_BY_ID: (id: string) => `/items/${id}`,
     UPDATE: (id: string) => `/items/${id}`,
     DELETE: (id: string) => `/items/${id}`,
     GET_BY_NAME: (name: string) => `/items/name/${name}`,
     GET_SUB_ITEMS: (id: string) => `/items/${id}/sub-items`,
+    // Bill of materials + availability
+    GET_COMPONENTS: (id: string) => `/items/${id}/components`,
+    ADD_COMPONENT: (id: string) => `/items/${id}/components`,
+    REMOVE_COMPONENT: (id: string, componentItemId: string) =>
+      `/items/${id}/components/${componentItemId}`,
+    GET_AVAILABILITY: (id: string) => `/items/${id}/availability`,
+    // Serialized units (SERIAL tracking mode) — item-units.controller.ts
+    GET_UNITS: (id: string) => `/items/${id}/units`,
+    CREATE_UNITS: (id: string) => `/items/${id}/units`,
+    GET_UNIT_BY_ID: (id: string) => `/item-units/${id}`,
+    INSTALL_UNIT: (id: string) => `/item-units/${id}/install`,
+    DETACH_UNIT: (id: string) => `/item-units/${id}/detach`,
+    SCRAP_UNIT: (id: string) => `/item-units/${id}/scrap`,
   },
 
   // Stocks endpoints

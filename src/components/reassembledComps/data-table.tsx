@@ -1,4 +1,5 @@
 import React, { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Table,
   TableBody,
@@ -15,7 +16,19 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
+import { Select } from "./select";
+import {
+  buildPageItems,
+  DEFAULT_PAGE_SIZE_OPTIONS,
+  getVisibleRange,
+} from "@/lib/utils/pagination";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  MoreHorizontal,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // Types for the data table
@@ -51,6 +64,10 @@ export interface DataTableProps<T> {
   totalItems?: number;
   pageSize?: number;
   onPageChange?: (page: number) => void;
+  /** Enables the "rows per page" selector when provided. */
+  onPageSizeChange?: (pageSize: number) => void;
+  /** Choices offered by the "rows per page" selector. */
+  pageSizeOptions?: number[];
   // Sorting
   sortBy?: string;
   sortOrder?: "asc" | "desc";
@@ -80,6 +97,8 @@ export function DataTable<T extends { id: string | number }>({
   totalItems = 0,
   pageSize = 10,
   onPageChange,
+  onPageSizeChange,
+  pageSizeOptions = [...DEFAULT_PAGE_SIZE_OPTIONS],
   // sortBy,
   // sortOrder,
   onSort,
@@ -91,6 +110,30 @@ export function DataTable<T extends { id: string | number }>({
   renderStatus,
   renderDate,
 }: DataTableProps<T>) {
+  const { t } = useTranslation();
+
+  // Clamp so the control never renders an out-of-range state (e.g. page 3 of 2
+  // right after a filter reduced the result set).
+  const safeTotalPages = Math.max(1, totalPages);
+  const safePage = Math.min(Math.max(currentPage, 1), safeTotalPages);
+  const { from: rangeFrom, to: rangeTo } = getVisibleRange(
+    safePage,
+    pageSize,
+    totalItems
+  );
+  const pageItems = buildPageItems(safePage, safeTotalPages);
+  const canGoPrevious = safePage > 1;
+  const canGoNext = safePage < safeTotalPages;
+
+  /**
+   * Admin gating is **fail-closed**: an `adminOnly` action is blocked unless the
+   * current user is an admin, or the caller explicitly opts out with
+   * `bypassAdminChecks` (e.g. a module where the backend allows every user).
+   * Missing `currentUser` therefore denies instead of allowing.
+   */
+  const isAdmin = currentUser?.isAdmin?.() ?? false;
+  const denyAdminActions = !bypassAdminChecks && !isAdmin;
+
   const handleSort = (field: string) => {
     if (onSort) {
       onSort(field);
@@ -147,7 +190,14 @@ export function DataTable<T extends { id: string | number }>({
 
   return (
     <div className="w-full overflow-x-auto">
-      <Table>
+      <Table
+        aria-busy={isLoading}
+        className={cn(
+          "transition-opacity",
+          // Dim the previous rows while a new page / page size is being fetched
+          isLoading && data.length > 0 && "opacity-60"
+        )}
+      >
         <TableHeader>
           <TableRow>
             {columns.map((column) => (
@@ -209,69 +259,49 @@ export function DataTable<T extends { id: string | number }>({
                         {onEdit && (
                           <DropdownMenuItem
                             onClick={() => onEdit(item)}
-                            disabled={
-                              bypassAdminChecks
-                                ? false
-                                : currentUser
-                                ? !currentUser.isAdmin?.()
-                                : false
-                            }
+                            disabled={denyAdminActions}
                             className={
-                              bypassAdminChecks
-                                ? ""
-                                : currentUser && !currentUser.isAdmin?.()
+                              denyAdminActions
                                 ? "opacity-50 cursor-not-allowed"
                                 : ""
                             }
                           >
                             Edit
-                            {!bypassAdminChecks &&
-                              currentUser &&
-                              !currentUser.isAdmin?.() && (
-                                <span className="ml-auto text-xs">
-                                  (Admin Only)
-                                </span>
-                              )}
+                            {denyAdminActions && (
+                              <span className="ml-auto text-xs">
+                                (Admin Only)
+                              </span>
+                            )}
                           </DropdownMenuItem>
                         )}
                         {onDelete && (
                           <DropdownMenuItem
                             onClick={() => onDelete(item)}
-                            disabled={
-                              bypassAdminChecks
-                                ? false
-                                : currentUser
-                                ? !currentUser.isAdmin?.()
-                                : false
-                            }
+                            disabled={denyAdminActions}
                             className={cn(
                               "text-destructive",
-                              bypassAdminChecks
-                                ? ""
-                                : currentUser &&
-                                    !currentUser.isAdmin?.() &&
-                                    "opacity-50 cursor-not-allowed"
+                              denyAdminActions && "opacity-50 cursor-not-allowed"
                             )}
                           >
                             Delete
-                            {!bypassAdminChecks &&
-                              currentUser &&
-                              !currentUser.isAdmin?.() && (
-                                <span className="ml-auto text-xs">
-                                  (Admin Only)
-                                </span>
-                              )}
+                            {denyAdminActions && (
+                              <span className="ml-auto text-xs">
+                                (Admin Only)
+                              </span>
+                            )}
                           </DropdownMenuItem>
                         )}
 
                         {/* Custom actions */}
                         {actions.map((action, index) => {
+                          // Fail closed: an `adminOnly` action is disabled unless the
+                          // caller explicitly bypasses the checks (`bypassAdminChecks`).
+                          const isAdminOnlyBlocked =
+                            action.adminOnly && denyAdminActions;
+
                           const isDisabled =
                             action.disabled?.(item) ||
-                            (!bypassAdminChecks &&
-                              action.adminOnly &&
-                              currentUser &&
-                              !currentUser.isAdmin?.()) ||
+                            isAdminOnlyBlocked ||
                             false;
 
                           return (
@@ -289,14 +319,11 @@ export function DataTable<T extends { id: string | number }>({
                                 <action.icon className="mr-2 h-4 w-4" />
                               )}
                               {action.label}
-                              {!bypassAdminChecks &&
-                                action.adminOnly &&
-                                currentUser &&
-                                !currentUser.isAdmin?.() && (
-                                  <span className="ml-auto text-xs">
-                                    (Admin Only)
-                                  </span>
-                                )}
+                              {isAdminOnlyBlocked && (
+                                <span className="ml-auto text-xs">
+                                  (Admin Only)
+                                </span>
+                              )}
                             </DropdownMenuItem>
                           );
                         })}
@@ -311,49 +338,132 @@ export function DataTable<T extends { id: string | number }>({
       </Table>
 
       {/* Pagination */}
-      {totalPages > 1 && onPageChange && (
-        <div className="flex items-center justify-between px-2 py-4">
-          <div className="text-sm text-muted-foreground">
-            Showing {(currentPage - 1) * pageSize + 1} to{" "}
-            {Math.min(currentPage * pageSize, totalItems)} of {totalItems}{" "}
-            results
-          </div>
-          <div className="flex items-center space-x-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => handlePageChange(Math.max(currentPage - 1, 1))}
-              disabled={currentPage === 1}
+      {onPageChange && (
+        <nav
+          aria-label={t("pagination.label")}
+          className="flex flex-col gap-3 border-t px-2 py-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p
+            className="text-sm text-muted-foreground tabular-nums"
+            aria-live="polite"
+          >
+            {totalItems === 0
+              ? t("pagination.noResults")
+              : t("pagination.showingRange", {
+                  from: rangeFrom,
+                  to: rangeTo,
+                  total: totalItems,
+                })}
+          </p>
+
+          <div className="flex flex-wrap items-center gap-3">
+            {totalItems > 0 && onPageSizeChange && (
+              <div className="flex items-center gap-2">
+                <span className="hidden text-sm text-muted-foreground sm:inline">
+                  {t("pagination.rowsPerPage")}
+                </span>
+                <Select
+                  value={String(pageSize)}
+                  onValueChange={(value) => onPageSizeChange(Number(value))}
+                  options={pageSizeOptions.map((size) => ({
+                    value: String(size),
+                    label: String(size),
+                  }))}
+                  className="h-9"
+                  minWidth="w-[4.5rem]"
+                />
+              </div>
+            )}
+
+            <div
+              className={cn(
+                "flex items-center gap-1",
+                totalItems === 0 && "hidden"
+              )}
             >
-              <ChevronLeft className="h-4 w-4" />
-              Previous
-            </Button>
-            <div className="flex items-center space-x-1">
-              {[...Array(totalPages)].map((_, i) => (
-                <Button
-                  key={i}
-                  variant={currentPage === i + 1 ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => handlePageChange(i + 1)}
-                  className="w-8"
-                >
-                  {i + 1}
-                </Button>
-              ))}
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 w-9 p-0"
+                onClick={() => handlePageChange(1)}
+                disabled={!canGoPrevious}
+                aria-label={t("pagination.first")}
+                title={t("pagination.first")}
+              >
+                <ChevronsLeft className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 gap-1"
+                onClick={() => handlePageChange(safePage - 1)}
+                disabled={!canGoPrevious}
+                aria-label={t("pagination.previous")}
+              >
+                <ChevronLeft className="h-4 w-4" />
+                <span className="hidden sm:inline">
+                  {t("pagination.previous")}
+                </span>
+              </Button>
+
+              {/* Numeric pages on >=sm, compact "Page X of Y" on mobile */}
+              <div className="hidden items-center gap-1 sm:flex">
+                {pageItems.map((item, index) =>
+                  item === "ellipsis" ? (
+                    <span
+                      key={`ellipsis-${index}`}
+                      className="flex h-9 w-9 items-center justify-center text-muted-foreground"
+                      aria-hidden="true"
+                    >
+                      <MoreHorizontal className="h-4 w-4" />
+                    </span>
+                  ) : (
+                    <Button
+                      key={item}
+                      variant={item === safePage ? "default" : "outline"}
+                      size="sm"
+                      className="h-9 min-w-9 px-2 tabular-nums"
+                      onClick={() => handlePageChange(item)}
+                      aria-label={t("pagination.pageNumber", { page: item })}
+                      aria-current={item === safePage ? "page" : undefined}
+                    >
+                      {item}
+                    </Button>
+                  )
+                )}
+              </div>
+              <span className="px-1 text-sm text-muted-foreground tabular-nums sm:hidden">
+                {t("pagination.pageOf", {
+                  current: safePage,
+                  total: safeTotalPages,
+                })}
+              </span>
+
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 gap-1"
+                onClick={() => handlePageChange(safePage + 1)}
+                disabled={!canGoNext}
+                aria-label={t("pagination.next")}
+              >
+                <span className="hidden sm:inline">{t("pagination.next")}</span>
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 w-9 p-0"
+                onClick={() => handlePageChange(safeTotalPages)}
+                disabled={!canGoNext}
+                aria-label={t("pagination.last")}
+                title={t("pagination.last")}
+              >
+                <ChevronsRight className="h-4 w-4" />
+              </Button>
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                handlePageChange(Math.min(currentPage + 1, totalPages))
-              }
-              disabled={currentPage === totalPages}
-            >
-              Next
-              <ChevronRight className="h-4 w-4" />
-            </Button>
           </div>
-        </div>
+        </nav>
       )}
     </div>
   );

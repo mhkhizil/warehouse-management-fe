@@ -7,6 +7,7 @@ import {
 } from "react";
 import { User } from "../../domain/entities/User";
 import { IAuthService } from "../../domain/services/IAuthService";
+import { IUserService } from "../../domain/services/IUserService";
 import container from "../../infrastructure/di/container";
 import { RegisterUserDTO } from "../../application/dtos/UserDTO";
 import { tokenCookies } from "@/lib/cookies";
@@ -46,8 +47,17 @@ export function AuthProvider({ children, service }: AuthProviderProps) {
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        const currentUser = await authService.getCurrentUser();
-        setUser(currentUser);
+        const cachedUser = await authService.getCurrentUser();
+        setUser(cachedUser);
+
+        // The cached user (including `role`) is stored in a client-writable cookie,
+        // so the authoritative role is re-read from the API before any guard renders.
+        // On failure (offline) the cached value is kept.
+        if (cachedUser && tokenCookies.getToken()) {
+          const userService = container.resolve<IUserService>("userService");
+          const freshUser = await userService.refreshCurrentUser();
+          if (freshUser) setUser(freshUser);
+        }
       } catch (err) {
         console.error("Auth check failed:", err);
       } finally {

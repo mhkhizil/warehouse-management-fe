@@ -5,6 +5,7 @@ import { TokenExpirationWarning } from "@/components/ui/token-expiration-warning
 import { routes } from "@/lib/routes";
 import { Toaster } from "@/components/ui/toaster";
 import { DebtAlertNotification } from "@/components/debt-alerts";
+import { branding } from "@/config/branding";
 // import { migrateAuthData } from "@/lib/migration";
 // import { useEffect } from "react";
 
@@ -24,7 +25,10 @@ function App() {
   };
 
   return (
-    <ThemeProvider defaultTheme="system" storageKey="wms-theme-preference">
+    <ThemeProvider
+      defaultTheme={branding.theme.defaultTheme}
+      storageKey={branding.theme.storageKey}
+    >
       <AuthProvider>
         <RouterProvider router={router} />
         <TokenExpirationWarning

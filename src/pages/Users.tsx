@@ -62,7 +62,7 @@ export default function Users() {
     "ALL"
   );
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(10);
   const [sortBy, setSortBy] = useState<
     "name" | "email" | "phone" | "role" | "createdAt" | "updatedAt"
   >("createdAt");
@@ -95,7 +95,9 @@ export default function Users() {
   // Load users on component mount and when filters change
   useEffect(() => {
     loadUsersData();
-  }, [currentPage, roleFilter, sortBy, sortOrder, searchTerm]);
+    // `pageSize` is a dependency so the list refetches immediately when the
+    // rows-per-page selector changes (not only after changing page).
+  }, [currentPage, pageSize, roleFilter, sortBy, sortOrder, searchTerm]);
 
   const loadUsersData = async () => {
     await loadData(
@@ -252,6 +254,17 @@ export default function Users() {
   const handleSaveUser = async (
     userData: UpdateUserDTO & { password?: string }
   ) => {
+    // Defence in depth: creating and updating users is admin-only (the backend
+    // enforces this via AdminGuard / updateUser role checks).
+    if (!currentUser?.isAdmin()) {
+      toast({
+        title: t("users.accessDenied"),
+        description: t("users.onlyAdminsCanManageUsers"),
+        variant: "destructive",
+      });
+      return;
+    }
+
     try {
       if (editingUser) {
         // Update existing user
@@ -296,6 +309,28 @@ export default function Users() {
   };
 
   const handleDeleteUser = async (userId: string) => {
+    // Defence in depth: deleting users is admin-only (backend: DeleteUserUseCase)
+    if (!currentUser?.isAdmin()) {
+      setShowDeleteConfirm(null);
+      toast({
+        title: t("users.accessDenied"),
+        description: t("users.onlyAdminsCanDeleteUsers"),
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // The backend refuses self-deletion - fail fast with a clear message
+    if (currentUser && userId === currentUser.id) {
+      setShowDeleteConfirm(null);
+      toast({
+        title: t("users.accessDenied"),
+        description: t("users.cannotDeleteOwnAccount"),
+        variant: "destructive",
+      });
+      return;
+    }
+
     try {
       await deleteUser(userId);
       setShowDeleteConfirm(null);
@@ -527,6 +562,10 @@ export default function Users() {
               totalItems={totalUsers}
               pageSize={pageSize}
               onPageChange={setCurrentPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setCurrentPage(1);
+              }}
               sortBy={sortBy}
               sortOrder={sortOrder}
               onSort={handleSort}

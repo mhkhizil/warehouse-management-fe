@@ -7,8 +7,13 @@ import {
   Package,
   Truck,
   MoreHorizontal,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
 } from "lucide-react";
 import { motion } from "framer-motion";
+import { buildPageItems, getVisibleRange } from "@/lib/utils/pagination";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -155,14 +160,21 @@ export default function Orders() {
       order.customer.toLowerCase().includes(search.toLowerCase())
   );
 
-  // Calculate displayed rows for pagination
-  const displayedOrders = filteredOrders.slice(
-    page * rowsPerPage,
-    page * rowsPerPage + rowsPerPage
-  );
-
-  // For pagination
+  // Calculate displayed rows for pagination (page index clamped to the filtered result set)
   const totalPages = Math.ceil(filteredOrders.length / rowsPerPage);
+  const safeTotalPages = Math.max(1, totalPages);
+  const currentPageNumber = Math.min(page + 1, safeTotalPages);
+  const pageIndex = currentPageNumber - 1;
+  const displayedOrders = filteredOrders.slice(
+    pageIndex * rowsPerPage,
+    pageIndex * rowsPerPage + rowsPerPage
+  );
+  const { from: rangeFrom, to: rangeTo } = getVisibleRange(
+    currentPageNumber,
+    rowsPerPage,
+    filteredOrders.length
+  );
+  const pageItems = buildPageItems(currentPageNumber, safeTotalPages);
 
   // Go to previous page
   const goToPreviousPage = () => {
@@ -171,8 +183,10 @@ export default function Orders() {
 
   // Go to next page
   const goToNextPage = () => {
-    setPage((prev) => Math.min(totalPages - 1, prev + 1));
+    setPage((prev) => Math.min(safeTotalPages - 1, prev + 1));
   };
+
+  const goToPage = (pageNumber: number) => setPage(pageNumber - 1);
 
   return (
     <div className="space-y-6">
@@ -185,7 +199,14 @@ export default function Orders() {
       </div>
 
       <Card>
-        <Tabs defaultValue="all" onValueChange={setActiveTab} value={activeTab}>
+        <Tabs
+          defaultValue="all"
+          onValueChange={(value) => {
+            setActiveTab(value);
+            setPage(0);
+          }}
+          value={activeTab}
+        >
           <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="all">All Orders</TabsTrigger>
             <TabsTrigger value="in-progress">In Progress</TabsTrigger>
@@ -330,34 +351,95 @@ export default function Orders() {
             </div>
 
             {filteredOrders.length > 0 && (
-              <div className="flex items-center justify-between py-4">
-                <div className="text-sm text-muted-foreground">
-                  Showing{" "}
-                  <strong>
-                    {page * rowsPerPage + 1}-
-                    {Math.min((page + 1) * rowsPerPage, filteredOrders.length)}
-                  </strong>{" "}
-                  of <strong>{filteredOrders.length}</strong> orders
-                </div>
-                <div className="flex items-center space-x-2">
+              <nav
+                aria-label="Pagination"
+                className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <p className="text-sm text-muted-foreground tabular-nums">
+                  Showing {rangeFrom}–{rangeTo} of {filteredOrders.length} orders
+                </p>
+
+                <div className="flex items-center gap-1">
                   <Button
                     variant="outline"
                     size="sm"
+                    className="h-9 w-9 p-0"
+                    onClick={() => goToPage(1)}
+                    disabled={currentPageNumber === 1}
+                    aria-label="First page"
+                    title="First page"
+                  >
+                    <ChevronsLeft className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9 gap-1"
                     onClick={goToPreviousPage}
-                    disabled={page === 0}
+                    disabled={currentPageNumber === 1}
+                    aria-label="Previous page"
                   >
-                    Previous
+                    <ChevronLeft className="h-4 w-4" />
+                    <span className="hidden sm:inline">Previous</span>
+                  </Button>
+
+                  <div className="hidden items-center gap-1 sm:flex">
+                    {pageItems.map((item, index) =>
+                      item === "ellipsis" ? (
+                        <span
+                          key={`ellipsis-${index}`}
+                          className="flex h-9 w-9 items-center justify-center text-muted-foreground"
+                          aria-hidden="true"
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
+                        </span>
+                      ) : (
+                        <Button
+                          key={item}
+                          variant={
+                            item === currentPageNumber ? "default" : "outline"
+                          }
+                          size="sm"
+                          className="h-9 min-w-9 px-2 tabular-nums"
+                          onClick={() => goToPage(item)}
+                          aria-label={`Go to page ${item}`}
+                          aria-current={
+                            item === currentPageNumber ? "page" : undefined
+                          }
+                        >
+                          {item}
+                        </Button>
+                      )
+                    )}
+                  </div>
+                  <span className="px-1 text-sm text-muted-foreground tabular-nums sm:hidden">
+                    Page {currentPageNumber} of {safeTotalPages}
+                  </span>
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9 gap-1"
+                    onClick={goToNextPage}
+                    disabled={currentPageNumber >= safeTotalPages}
+                    aria-label="Next page"
+                  >
+                    <span className="hidden sm:inline">Next</span>
+                    <ChevronRight className="h-4 w-4" />
                   </Button>
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={goToNextPage}
-                    disabled={page >= totalPages - 1}
+                    className="h-9 w-9 p-0"
+                    onClick={() => goToPage(safeTotalPages)}
+                    disabled={currentPageNumber >= safeTotalPages}
+                    aria-label="Last page"
+                    title="Last page"
                   >
-                    Next
+                    <ChevronsRight className="h-4 w-4" />
                   </Button>
                 </div>
-              </div>
+              </nav>
             )}
           </div>
         </Tabs>

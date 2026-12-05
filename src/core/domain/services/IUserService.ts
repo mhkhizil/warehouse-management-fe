@@ -17,6 +17,12 @@ export interface IUserService {
   getCurrentUser(): Promise<User | null>;
 
   /**
+   * Re-read the current user from the API so the role/permissions are authoritative
+   * (the cached user cookie is client-writable and must not be trusted for gating).
+   */
+  refreshCurrentUser(): Promise<User | null>;
+
+  /**
    * Get user by ID
    */
   getUserById(id: string): Promise<User | null>;

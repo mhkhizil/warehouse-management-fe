@@ -89,7 +89,7 @@ export default function CustomerDebtsPage() {
   >("ALL");
   const [debtType, setDebtType] = useState<DebtType>("ALL");
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(10);
   const [sortBy, setSortBy] = useState<
     "customer" | "amount" | "dueDate" | "createdAt" | "updatedAt"
   >("dueDate");
@@ -270,9 +270,11 @@ export default function CustomerDebtsPage() {
   // Load debts on component mount and when filters change
   useEffect(() => {
     loadDebtsData();
+    // `pageSize` is a dependency so the list refetches when rows-per-page changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     currentPage,
+    pageSize,
     debtFilter,
     debtType,
     sortBy,
@@ -777,12 +779,15 @@ export default function CustomerDebtsPage() {
               columns={columns}
               actions={actions}
               currentUser={currentUser}
-              bypassAdminChecks={true}
               currentPage={currentPage}
               totalPages={totalPages}
               totalItems={serverTotalDebts}
               pageSize={pageSize}
               onPageChange={setCurrentPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setCurrentPage(1);
+              }}
               onSort={handleSort}
               getSortIcon={getSortIcon}
               isLoading={isLoading}

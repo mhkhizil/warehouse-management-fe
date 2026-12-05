@@ -69,7 +69,7 @@ export default function SupplierDebtsPage() {
     | "FAR_FROM_DUE_UNSETTLED"
   >("ALL");
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(10);
   const [sortBy, setSortBy] = useState<
     "supplier" | "amount" | "dueDate" | "createdAt" | "updatedAt"
   >("dueDate");
@@ -169,9 +169,11 @@ export default function SupplierDebtsPage() {
   // Load debts on component mount and when filters change
   useEffect(() => {
     loadDebtsData();
+    // `pageSize` is a dependency so the list refetches when rows-per-page changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     currentPage,
+    pageSize,
     debtFilter,
     sortBy,
     sortOrder,
@@ -643,12 +645,15 @@ export default function SupplierDebtsPage() {
               columns={columns}
               actions={actions}
               currentUser={currentUser}
-              bypassAdminChecks={true}
               currentPage={currentPage}
               totalPages={totalPages}
               totalItems={serverTotalDebts}
               pageSize={pageSize}
               onPageChange={setCurrentPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setCurrentPage(1);
+              }}
               onSort={handleSort}
               getSortIcon={getSortIcon}
               isLoading={isLoading}
